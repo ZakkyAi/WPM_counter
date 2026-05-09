@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WPM Counter — Type Speed Test</title>
+  <meta name="description" content="Test your typing speed with this clean, real-time WPM counter. Track words per minute, accuracy, and time elapsed." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #13161e;
+      --card:      #1a1e2a;
+      --border:    #272b3a;
+      --text:      #e8eaf0;
+      --muted:     #5a6070;
+      --accent:    #7c6aff;
+      --accent2:   #a78bfa;
+      --green:     #34d399;
+      --red:       #f87171;
+      --yellow:    #fbbf24;
+      --glow:      rgba(124,106,255,.28);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      line-height: 1.6;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      animation: fadeDown .6s ease both;
+    }
+
+    header h1 {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent2) 0%, var(--accent) 60%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -.02em;
+    }
+
+    header p {
+      margin-top: .35rem;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    /* ── Main card ── */
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 0 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.03);
+      animation: fadeUp .65s ease both;
+    }
+
+    /* ── Stats row ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: .85rem .6rem;
+      text-align: center;
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    .stat:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent2);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      margin-top: .3rem;
+    }
+
+    .stat.wpm-stat .stat-value { color: var(--accent2); }
+    .stat.acc-stat .stat-value { color: var(--green); }
+    .stat.time-stat .stat-value { color: var(--yellow); }
+    .stat.words-stat .stat-value { color: #60a5fa; }
+
+    /* ── Sample text display ── */
+    .prompt-label {
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      margin-bottom: .6rem;
+    }
+
+    #sample-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.05rem;
+      line-height: 1.85;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem 1.4rem;
+      margin-bottom: 1.25rem;
+      user-select: none;
+      min-height: 90px;
+      word-break: break-word;
+    }
+
+    #sample-display span.correct  { color: var(--green); }
+    #sample-display span.wrong    { color: var(--red); background: rgba(248,113,113,.12); border-radius: 2px; }
+    #sample-display span.current  { border-bottom: 2px solid var(--accent2); color: var(--text); }
+    #sample-display span.untyped  { color: var(--muted); }
+
+    /* ── Typing input ── */
+    .input-wrap {
+      position: relative;
+      margin-bottom: 1.25rem;
+    }
+
+    #typing-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: .9rem 1.2rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      color: var(--text);
+      outline: none;
+      caret-color: var(--accent2);
+      transition: border-color .2s, box-shadow .2s;
+      resize: none;
+      line-height: 1.6;
+    }
+
+    #typing-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+
+    #typing-input::placeholder { color: var(--muted); }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      gap: .75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 120px;
+      padding: .7rem 1.4rem;
+      border-radius: 10px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+      letter-spacing: .01em;
+    }
+
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #9d87ff);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(124,106,255,.35);
+    }
+    .btn-primary:hover { box-shadow: 0 6px 28px rgba(124,106,255,.55); transform: translateY(-1px); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+
+    /* ── Mode selector ── */
+    .mode-row {
+      display: flex;
+      gap: .5rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      padding: .4rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: .8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all .2s;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Result overlay ── */
+    #result-overlay {
+      display: none;
+      margin-top: 1.4rem;
+      background: linear-gradient(135deg, rgba(124,106,255,.1), rgba(52,211,153,.07));
+      border: 1px solid rgba(124,106,255,.3);
+      border-radius: 14px;
+      padding: 1.5rem;
+      text-align: center;
+      animation: fadeUp .4s ease both;
+    }
+
+    #result-overlay h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--accent2);
+      margin-bottom: .5rem;
+    }
+
+    .result-big {
+      font-size: 3rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, var(--accent2), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .result-sub { color: var(--muted); font-size: .85rem; margin-top: .3rem; }
+
+    /* ── Progress bar ── */
+    .progress-wrap {
+      background: var(--surface);
+      border-radius: 99px;
+      height: 5px;
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width .15s linear;
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 500px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .card  { padding: 1.25rem; }
+    }
+
+    /* cursor blink */
+    .current::after {
+      content: '';
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent2);
+      margin-left: 1px;
+      vertical-align: text-bottom;
+      animation: blink .75s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⌨️ WPM Counter</h1>
+  <p>Start typing to begin the test · Press <kbd style="background:#1a1e2a;padding:1px 6px;border-radius:4px;border:1px solid #272b3a;font-size:.8rem">Tab</kbd> to restart</p>
+</header>
+
+<div class="card">
+
+  <!-- Mode row -->
+  <div class="mode-row">
+    <button class="mode-btn active" data-mode="words" id="mode-words">Words</button>
+    <button class="mode-btn" data-mode="quote" id="mode-quote">Quote</button>
+    <button class="mode-btn" data-mode="custom" id="mode-custom">Custom</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat wpm-stat">
+      <div class="stat-value" id="stat-wpm">0</div>
+      <div class="stat-label">WPM</div>
+    </div>
+    <div class="stat acc-stat">
+      <div class="stat-value" id="stat-acc">—</div>
+      <div class="stat-label">Accuracy</div>
+    </div>
+    <div class="stat time-stat">
+      <div class="stat-value" id="stat-time">0s</div>
+      <div class="stat-label">Time</div>
+    </div>
+    <div class="stat words-stat">
+      <div class="stat-value" id="stat-words">0</div>
+      <div class="stat-label">Words</div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap">
+    <div id="progress-bar"></div>
+  </div>
+
+  <!-- Sample text -->
+  <div class="prompt-label">Sample Text</div>
+  <div id="sample-display"></div>
+
+  <!-- Custom input area (hidden by default) -->
+  <div id="custom-input-area" style="display:none; margin-bottom:1rem;">
+    <textarea id="custom-text-input" rows="3" placeholder="Paste your custom text here, then click Start…"
+      style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;
+             padding:.9rem 1.2rem;font-family:'Inter',sans-serif;font-size:.9rem;color:var(--text);
+             outline:none;resize:vertical;caret-color:var(--accent2);line-height:1.6;"></textarea>
+    <button class="btn btn-primary" id="custom-start-btn" style="margin-top:.5rem;width:100%;">Start Custom Test</button>
+  </div>
+
+  <!-- Typing input -->
+  <div class="input-wrap">
+    <textarea id="typing-input" rows="2"
+      placeholder="Click here and start typing…" autocomplete="off" autocorrect="off"
+      autocapitalize="off" spellcheck="false"></textarea>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="btn-new">New Text</button>
+    <button class="btn btn-secondary" id="btn-reset">Reset</button>
+  </div>
+
+  <!-- Result overlay -->
+  <div id="result-overlay">
+    <h2>🎉 Test Complete!</h2>
+    <div class="result-big" id="result-wpm">0</div>
+    <div class="result-sub">Words per Minute</div>
+    <div style="display:flex;justify-content:center;gap:2rem;margin-top:1rem;color:var(--muted);font-size:.85rem;">
+      <span>Accuracy: <strong id="result-acc" style="color:var(--green)"></strong></span>
+      <span>Time: <strong id="result-time" style="color:var(--yellow)"></strong></span>
+      <span>Words: <strong id="result-words-count" style="color:#60a5fa"></strong></span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── Sample texts ───────────────────────────────────────────────
+const WORDS_POOL = [
+  "the", "be", "to", "of", "and", "a", "in", "that", "have", "it",
+  "for", "not", "on", "with", "he", "as", "you", "do", "at", "this",
+  "but", "his", "by", "from", "they", "we", "say", "her", "she", "or",
+  "an", "will", "my", "one", "all", "would", "there", "their", "what",
+  "so", "up", "out", "if", "about", "who", "get", "which", "go", "me",
+  "when", "make", "can", "like", "time", "no", "just", "him", "know",
+  "take", "people", "into", "year", "your", "good", "some", "could",
+  "them", "see", "other", "than", "then", "now", "look", "only", "come",
+  "its", "over", "think", "also", "back", "after", "use", "two", "how",
+  "our", "work", "first", "well", "way", "even", "new", "want", "because",
+  "any", "these", "give", "day", "most", "us", "great", "between", "need",
+  "large", "often", "hand", "high", "place", "hold", "turn", "move",
+  "live", "where", "much", "before", "through", "right", "without", "every"
+];
+
+const QUOTES = [
+  "The quick brown fox jumps over the lazy dog.",
+  "Code is like humor. When you have to explain it, it is bad.",
+  "Simplicity is the soul of efficiency. The best way to predict the future is to invent it.",
+  "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.",
+  "Programming is not about typing. It is about thinking clearly and solving problems elegantly.",
+  "First, solve the problem. Then, write the code. Make it work, then make it fast.",
+  "The most powerful tool we have as developers is automation. Always look for the patterns behind repetitive tasks.",
+  "Clean code always looks like it was written by someone who cares deeply about their craft.",
+];
+
+// ─── State ──────────────────────────────────────────────────────
+let sampleText   = "";
+let currentIndex = 0;
+let correctChars = 0;
+let totalChars   = 0;
+let startTime    = null;
+let timerInterval = null;
+let finished     = false;
+let mode         = "words";
+
+// ─── DOM refs ───────────────────────────────────────────────────
+const display     = document.getElementById("sample-display");
+const input       = document.getElementById("typing-input");
+const statWpm     = document.getElementById("stat-wpm");
+const statAcc     = document.getElementById("stat-acc");
+const statTime    = document.getElementById("stat-time");
+const statWords   = document.getElementById("stat-words");
+const progressBar = document.getElementById("progress-bar");
+const overlay     = document.getElementById("result-overlay");
+const resultWpm   = document.getElementById("result-wpm");
+const resultAcc   = document.getElementById("result-acc");
+const resultTime  = document.getElementById("result-time");
+const resultWords = document.getElementById("result-words-count");
+const customArea  = document.getElementById("custom-input-area");
+const customTxt   = document.getElementById("custom-text-input");
+
+// ─── Generate text ──────────────────────────────────────────────
+function generateWords(count = 40) {
+  const arr = [];
+  for (let i = 0; i < count; i++)
+    arr.push(WORDS_POOL[Math.floor(Math.random() * WORDS_POOL.length)]);
+  return arr.join(" ");
+}
+
+function pickQuote() {
+  return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+}
+
+function getNewText() {
+  if (mode === "words")  return generateWords(40);
+  if (mode === "quote")  return pickQuote();
+  if (mode === "custom") return customTxt.value.trim() || generateWords(40);
+  return generateWords(40);
+}
+
+// ─── Render sample display ──────────────────────────────────────
+function renderDisplay() {
+  display.innerHTML = "";
+  for (let i = 0; i < sampleText.length; i++) {
+    const span = document.createElement("span");
+    span.textContent = sampleText[i];
+    if (i < currentIndex) {
+      // already typed
+      // We compare against what user typed — stored in typedHistory
+      span.className = typedHistory[i] === sampleText[i] ? "correct" : "wrong";
+    } else if (i === currentIndex) {
+      span.className = "current";
+    } else {
+      span.className = "untyped";
+    }
+    display.appendChild(span);
+  }
+}
+
+let typedHistory = [];
+
+// ─── Timer ──────────────────────────────────────────────────────
+function startTimer() {
+  if (timerInterval) return;
+  startTime = Date.now();
+  timerInterval = setInterval(updateStats, 250);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function elapsedSeconds() {
+  if (!startTime) return 0;
+  return (Date.now() - startTime) / 1000;
+}
+
+function updateStats() {
+  const elapsed = elapsedSeconds();
+  const typedWords = currentIndex > 0
+    ? sampleText.slice(0, currentIndex).split(" ").length
+    : 0;
+  const wpm = elapsed > 0 ? Math.round((typedWords / elapsed) * 60) : 0;
+
+  const acc = totalChars > 0
+    ? Math.round((correctChars / totalChars) * 100)
+    : 100;
+
+  statWpm.textContent   = wpm;
+  statAcc.textContent   = acc + "%";
+  statTime.textContent  = Math.round(elapsed) + "s";
+  statWords.textContent = typedWords;
+
+  const pct = sampleText.length > 0 ? (currentIndex / sampleText.length) * 100 : 0;
+  progressBar.style.width = pct + "%";
+}
+
+// ─── Finish ─────────────────────────────────────────────────────
+function finish() {
+  if (finished) return;
+  finished = true;
+  stopTimer();
+  input.disabled = true;
+
+  const elapsed   = elapsedSeconds();
+  const typedWords = sampleText.split(" ").length;
+  const wpm = elapsed > 0 ? Math.round((typedWords / elapsed) * 60) : 0;
+  const acc = totalChars > 0 ? Math.round((correctChars / totalChars) * 100) : 100;
+
+  resultWpm.textContent   = wpm;
+  resultAcc.textContent   = acc + "%";
+  resultTime.textContent  = elapsed.toFixed(1) + "s";
+  resultWords.textContent = typedWords;
+  statWpm.textContent     = wpm;
+  statAcc.textContent     = acc + "%";
+  statTime.textContent    = elapsed.toFixed(1) + "s";
+  statWords.textContent   = typedWords;
+  progressBar.style.width = "100%";
+  overlay.style.display   = "block";
+}
+
+// ─── Init / Reset ────────────────────────────────────────────────
+function init() {
+  sampleText    = getNewText();
+  currentIndex  = 0;
+  correctChars  = 0;
+  totalChars    = 0;
+  typedHistory  = [];
+  startTime     = null;
+  finished      = false;
+  stopTimer();
+
+  input.value    = "";
+  input.disabled = false;
+  overlay.style.display = "none";
+  statWpm.textContent   = "0";
+  statAcc.textContent   = "—";
+  statTime.textContent  = "0s";
+  statWords.textContent = "0";
+  progressBar.style.width = "0%";
+
+  renderDisplay();
+  input.focus();
+}
+
+// ─── Input handler ──────────────────────────────────────────────
+input.addEventListener("input", () => {
+  if (finished) return;
+
+  const val = input.value;
+
+  // Start timer on first keypress
+  if (!startTime && val.length > 0) startTimer();
+
+  // Process each newly typed or deleted character
+  // We track character by character via currentIndex
+  const newLen = val.length;
+
+  if (newLen > currentIndex) {
+    // Characters added
+    for (let i = currentIndex; i < newLen; i++) {
+      const expected = sampleText[i];
+      const typed    = val[i];
+      if (typed === undefined) break;
+
+      typedHistory[i] = typed;
+      totalChars++;
+      if (typed === expected) correctChars++;
+      currentIndex = i + 1;
+    }
+  } else if (newLen < currentIndex) {
+    // Backspace: remove history entries and un-count
+    for (let i = newLen; i < currentIndex; i++) {
+      const was    = typedHistory[i];
+      const sample = sampleText[i];
+      totalChars   = Math.max(0, totalChars - 1);
+      if (was === sample) correctChars = Math.max(0, correctChars - 1);
+      typedHistory[i] = undefined;
+    }
+    currentIndex = newLen;
+  }
+
+  renderDisplay();
+  updateStats();
+
+  // Check finish
+  if (currentIndex >= sampleText.length) finish();
+});
+
+// ─── Buttons ─────────────────────────────────────────────────────
+document.getElementById("btn-new").addEventListener("click", init);
+document.getElementById("btn-reset").addEventListener("click", init);
+
+document.getElementById("custom-start-btn").addEventListener("click", () => {
+  customArea.style.display = "none";
+  init();
+});
+
+// Mode buttons
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    mode = btn.dataset.mode;
+
+    if (mode === "custom") {
+      customArea.style.display = "block";
+      customTxt.focus();
+    } else {
+      customArea.style.display = "none";
+      init();
+    }
+  });
+});
+
+// Tab to restart
+document.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    init();
+  }
+});
+
+// ─── Boot ────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
